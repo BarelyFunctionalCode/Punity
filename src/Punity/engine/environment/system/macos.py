@@ -1,7 +1,15 @@
 import AppKit
 import time
+from enum import Enum
 
 from engine.math import Vector2
+
+class MouseEventType(Enum):
+  MOVE_X = 1
+  MOVE_Y = 2
+  LEFT_CLICK = 3
+  RIGHT_CLICK = 4
+  SCROLL = 5
 
 def add_input_event_monitor(env, p_event):
   def handle_event(event: AppKit.NSEvent):
@@ -44,3 +52,15 @@ def add_input_event_monitor(env, p_event):
     AppKit.NSEventMaskAny,
     handle_event
   )
+
+def remove_input_event_monitor():
+  # macOS does not provide a direct way to remove global event monitors added with addGlobalMonitorForEventsMatchingMask_handler_
+  # Typically, you would store the monitor and remove it using NSEvent.removeMonitor(monitor)
+  # For simplicity, this function is left as a placeholder
+  pass
+
+def grab_mouse():
+  pass
+
+def ungrab_mouse():
+  pass

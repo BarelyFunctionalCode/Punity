@@ -61,6 +61,7 @@ class ModalPopup(Object):
     # Create the text content
     self.text_obj = Text(self, self.text_content, fill="white")
     # Create the buttons
+    # TODO: Replace with button object
     self.button_objs = []
     for i, button in enumerate(self.buttons):
       button_obj = {}
@@ -81,11 +82,6 @@ class ModalPopup(Object):
         fill="white",
       )
       self.button_objs.append(button_obj)
-    self.set_inputs(True)
-
-  def destroy(self):
-    self.set_inputs(False)
-    super().destroy()
 
   def mouse_event(self, event):
     window_position = self.transform.position

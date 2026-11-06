@@ -1,6 +1,7 @@
 import time
 import numpy as np
 from PySide6.QtCore import QRect, QObject
+from PySide6.QtCanvasPainter import QCanvasPainter
 
 from . import Environment
 from .component import Component
@@ -21,6 +22,7 @@ class Object(Component, QObject):
 
     # Object speficic variables for movement and collision
     self.transform = None
+    self.mouse_capture_events = None
     self.is_static = is_static
     self.collision_enabled = False
     self.collision_ignore_list = []
@@ -137,16 +139,12 @@ class Object(Component, QObject):
     if self.qt_obj is not None:
       self.qt_obj.update()
 
-  def paint(self, p):
+  def paint(self, p: QCanvasPainter):
     for graphic in self.graphics:
       graphic.paint(p)
 
     for child in self.children:
       child.paint(p)
-
-  def set_inputs(self, enabled):
-    if self.qt_obj is not None:
-      self.qt_obj.set_inputs(enabled)
 
   def destroy(self):
     if self.parent:
@@ -154,16 +152,16 @@ class Object(Component, QObject):
     Environment.objects = np.delete(Environment.objects, np.where(Environment.objects == self))
     self.update_visuals()
 
-  def _mouse_event(self, event):
+  def _mouse_event(self, event_type, event):
     # Iterate children in reverse order to handle top-most first
     for target in reversed(self.children):
-      done = target._mouse_event(event)
+      done = target._mouse_event(event_type, event)
       if done:
         return True
     else:
       # Starting at the top-most leaf objects, try to process mouse event
       if hasattr(self, "mouse_event") and QRect(*self.transform.rect).contains(event.position().toPoint()):
-        self.mouse_event(event)
+        self.mouse_event(event_type, event)
         return True
     return False
 

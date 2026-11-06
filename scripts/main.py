@@ -4,7 +4,7 @@ import threading
 from Punity import Scene
 from Punity.engine.event import Event
 
-from Punity.assets.objects.frame import Frame
+from Punity.assets.objects.clippy import Clippy
 
 class Brain:
   def __init__(self):
@@ -15,7 +15,7 @@ class Brain:
     while True:
       if self.input is not None:
         time.sleep(5.0)
-        self.on_response_event.invoke(f"You're a <!red!>moron")
+        self.on_response_event.invoke(self.input)
         self.input = None
       time.sleep(0.01)
 
@@ -38,9 +38,9 @@ if __name__ == "__main__":
   brain = Brain()
 
   # Create the frame object and link it with the brain
-  frame = Frame(scene)
-  frame.add_submit_listener(brain.on_submit)
-  brain.add_response_listener(frame.on_response)
+  clippy = Clippy(scene)
+  clippy.add_submit_listener(brain.on_submit)
+  brain.add_response_listener(clippy.on_response)
 
   # Start the brain's loop in a separate thread
   threading.Thread(target=brain.loop, daemon=True).start()

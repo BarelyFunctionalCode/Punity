@@ -1,17 +1,14 @@
 import time
 import numpy as np
-from PySide6.QtGui import QScreen
+from PySide6.QtGui import QMouseEvent, QScreen, Qt
 from PySide6.QtWidgets import QApplication
-
-from PySide6.QtCore import QTimer
-
-from pynput import keyboard
+from PySide6.QtCore import QCoreApplication, QEvent, QPointF, QRect, QTimer
 
 from Punity.engine.math import Vector2
 from Punity.engine.event import Event
 
 from .external_application import update_applications
-from .system import add_input_event_monitor
+from .system import HardwareHandler
 
 
 class Environment:
@@ -39,20 +36,14 @@ class Environment:
 
     self.mouse_position = Vector2([0, 0])
     self.new_input_event = Event()
-    self.new_input_event.add_listener(self._parse_keyboard_text)
+    # self.new_input_event.add_listener(self._parse_keyboard_text)
+    self.new_input_event.add_listener(self._handle_mouse_input)
+
+    self.hardware_handler = None
 
     self.keyboard_current_log = ''
     self.keyboard_current_log_window = -1
     self.keyboard_log_history = []
-
-    self.global_hotkey_activated = Event()
-
-    def for_canonical(f):
-      return lambda k: f(listener.canonical(k))
-
-    hotkey = keyboard.HotKey(keyboard.HotKey.parse('<cmd_l>+`'), self.global_hotkey_activated.invoke)
-    listener = keyboard.Listener(on_press=for_canonical(hotkey.press), on_release=for_canonical(hotkey.release))
-    listener.start()
 
   def update_screen(self):
     rect = QScreen.availableGeometry(QApplication.primaryScreen())
@@ -64,7 +55,6 @@ class Environment:
   def update(self):
     update_applications(self.applications, self.new_application_event)
 
-    # TODO: If current keyboard log has sat for log enough, send event for current log and start new one
     if self.inactivity_timer > self.inactivity_timeout:
       if self.keyboard_current_log != '':
         self._new_keyboard_log(time.time())
@@ -80,18 +70,23 @@ class Environment:
 
   def set_root(self, root):
     self.root = root
-    # self._timer = QTimer()
-    # self._timer.timeout.connect(self.update)
-    # self._timer.start(100)
 
-  def add_global_hotkey_listener(self, listener):
-    self.global_hotkey_activated.add_listener(listener)
+  def add_global_hotkey_listener(self, shortcut, listener):
+    self.hardware_handler.add_keyboard_shortcut(shortcut, listener)
 
-  def remove_global_hotkey_listener(self, listener):
-    self.global_hotkey_activated.remove_listener(listener)
+  def remove_global_hotkey_listener(self, shortcut, listener):
+    self.hardware_handler.remove_keyboard_shortcut(shortcut, listener)
 
-  def start_input_event_monitor(self):
-    add_input_event_monitor(self, self.new_input_event)
+  def start(self):
+    if self.hardware_handler == None:
+      self.hardware_handler = HardwareHandler(self, self.new_input_event)
+    self._timer = QTimer()
+    self._timer.timeout.connect(self.update)
+    self._timer.start(100)
+
+  def stop(self):
+    self.hardware_handler.stop()
+    self.hardware_handler = None
   
   def get_object(self, name):
     for obj in self.objects:
@@ -108,14 +103,13 @@ class Environment:
     for obj in self.objects:
       obj.paused = False
 
-
   def _track_new_application(self, app_pid):
     self.inactivity_timer = 0
     self.active_application_pid = app_pid
 
   def _parse_keyboard_text(self, event_data):
     self.inactivity_timer = 0
-    if event_data['type'] == 'key_down':
+    if event_data['type'] in ['key_down', 'key_hold']:
       # If enough time has passed since the last key event, treat it as a new log
       # If the active application has changed since the last keyboard input, treat it as a new log
       # Enter key triggers an event
@@ -142,4 +136,27 @@ class Environment:
       'text': self.keyboard_log_history[-1],
       'pid': self.keyboard_current_log_window,
     })
+
+  def _handle_mouse_input(self, event_data):
+    if event_data['type'] == 'mouse_move':
+      position = QPointF(event_data['position'][0], event_data['position'][1])
+      found_clickable = False
+      for obj in self.objects:
+        if obj.mouse_capture_events != None and QRect(*obj.transform.rect).contains(position.toPoint()):
+          self.hardware_handler.grab_mouse(obj.mouse_capture_events)
+          found_clickable = True
+          break
+      if not found_clickable:
+        self.hardware_handler.ungrab_mouse()
+
+      # TODO: keep mouse up/down state to reflect actual mouse buttons pressed
+      event = QMouseEvent(QEvent.MouseMove, position, Qt.NoButton, Qt.NoButton, Qt.NoModifier)
+      QCoreApplication.sendEvent(self.root.qt_obj, event)
+    elif 'mouse' in event_data['type']:
+      button = Qt.LeftButton if 'left' in event_data['type'] else Qt.RightButton
+      direction = QEvent.MouseButtonRelease if 'up' in event_data['type'] else QEvent.MouseButtonPress
+      position = QPointF(event_data['position'][0], event_data['position'][1])
+      event = QMouseEvent(direction, position, position + QPointF(self.x_offset, self.y_offset), button,button, Qt.NoModifier)
+      QCoreApplication.sendEvent(self.root.qt_obj, event)
+
 Instance = Environment()

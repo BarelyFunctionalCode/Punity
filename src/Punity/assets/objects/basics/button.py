@@ -1,4 +1,6 @@
-from PySide6.QtCore import QRect
+from PySide6.QtCore import QRect, Qt
+
+from Punity.engine.environment import MouseCaptureEvents
 
 from Punity.engine import Object
 from Punity.engine.graphics import Text, Rectangle
@@ -12,6 +14,7 @@ class Button(Object):
     self.background = background
     self.color = color
     super().__init__(parent, 'Button', width, height, x, y)
+    self.mouse_capture_events = [MouseCaptureEvents.LEFT_CLICK]
 
     self.inactive_time = 1000
     self.inactive_timer = 0
@@ -31,7 +34,7 @@ class Button(Object):
       self.text,
       x=self.transform.width // 2,
       y=self.transform.height // 2,
-      font_size=min(self.transform.width, self.transform.height) // 2 - 10,
+      font_size=self.transform.height - 5,
       fill=self.color,
     )
 
@@ -50,19 +53,17 @@ class Button(Object):
       self.button_obj['rect'].shape_data = [0, 0, self.transform.width, self.transform.height]
       self.button_obj['text'].x = self.transform.width // 2
       self.button_obj['text'].y = self.transform.height // 2
-      self.button_obj['text'].font_size = min(self.transform.width, self.transform.height) // 2 - 10
+      self.button_obj['text'].font_size = self.transform.height - 5
+      self.button_obj['text'].max_width = self.transform.width
       self.inactive_timer = 0
 
-  def destroy(self):
-    self.set_inputs(False)
-    super().destroy()
-
-  def mouse_event(self, event):
+  def mouse_event(self, event_type, event):
     if self.inactive_timer < self.inactive_time:
       return
-    
-    window_position = self.transform.position
 
+    if event_type != "release" or event.button() != Qt.LeftButton: # Abstract this check away into object class
+      return
+    window_position = self.transform.position
     button_rect = QRect(
       window_position.x,
       window_position.y,

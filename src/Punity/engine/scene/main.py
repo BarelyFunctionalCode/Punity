@@ -1,8 +1,8 @@
 import os
 import signal
 import sys
-from PySide6.QtCore import QTimer
-from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtCore import QEvent, QPointF, QTimer
+from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import QApplication
 from PySide6.QtCore import Qt
 
@@ -28,34 +28,18 @@ class Scene(Object):
 
     self.editor = None
     Environment.set_root(self)
+    Environment.start()
       
-    # Environment.start_input_event_monitor()
-
     Border(self, Environment.width, Environment.height, Environment.x, Environment.y, 10)
 
     # Create the editor
     if dev_mode:
       Environment.dev_mode = True
-      # self.editor = Editor(self, True)
+      # self.editor = Editor(self, True)``
 
     self._timer = QTimer(self.qt_obj)
     self._timer.timeout.connect(self._update)
     self._timer.start(10)
-
-    # Method 1: Using QKeySequence string
-    shortcut = QShortcut(QKeySequence("Ctrl+S"), self.qt_obj)
-    shortcut.activated.connect(self.save_action)
-
-    # Method 2: Using standard keys (platform-aware)
-    standard_shortcut = QShortcut(QKeySequence.StandardKey.Save, self.qt_obj)
-    standard_shortcut.activated.connect(self.save_action)
-
-    # Method 3: Using Qt enumerations
-    qt_shortcut = QShortcut(QKeySequence(Qt.CTRL | Qt.Key.Key_S), self.qt_obj)
-    qt_shortcut.activated.connect(self.save_action)
-
-  def save_action(self):
-    print("Save triggered")
 
 
   def _update(self):
@@ -63,7 +47,14 @@ class Scene(Object):
       obj._update()
 
 
+  def stop_handler(self,signum, frame):
+    Environment.stop()
+    sys.exit(0)
+  
+
   # Begins the main loop for the root object
   def begin(self):
-    signal.signal(signal.SIGINT, signal.SIG_DFL)
-    sys.exit(self.app.exec())
+    # signal.signal(signal.SIGINT, signal.SIG_DFL)
+    # sys.exit(self.app.exec())
+    signal.signal(signal.SIGINT, self.stop_handler)
+    self.app.exec()

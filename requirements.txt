@@ -1,3 +1,5 @@
+dbus-next
+evdev
 numpy
 pillow>=9.2.0
 pyautogui

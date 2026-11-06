@@ -1,8 +1,8 @@
 import platform
 
 if platform.system() == 'Windows':
-  from .windows import add_input_event_monitor
+  from .windows import HardwareHandler, MouseEventType
 elif platform.system() == 'Darwin':
-  from .macos import add_input_event_monitor
+  from .macos import HardwareHandler, MouseEventType
 elif platform.system() == 'Linux':
-  from .linux import add_input_event_monitor
+  from .linux import HardwareHandler, MouseCaptureEvents
