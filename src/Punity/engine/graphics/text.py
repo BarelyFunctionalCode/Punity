@@ -24,6 +24,8 @@ class Text(Graphic):
 
     super().__init__(parent, "text")
 
+    self.height = None
+
     self.text = text
     self.x = kwargs.get("x", parent.transform.width / 2)
     self.y = kwargs.get("y", parent.transform.height / 2)
@@ -80,10 +82,11 @@ class Text(Graphic):
       p.setTextAlign(self.text_align)
       p.setTextBaseline(self.text_baseline)
       # font1.setWeight(QFont.Weight.Bold)
-      font1 = QFont("VCR OSD Mono")
+      font1 = QFont("Ubuntu mono")
       font1.setPixelSize(font_size)
       p.setFont(font1)
       p.setFillStyle(self.fill)
       p.setTextWrapMode(QCanvasPainter.WrapMode.Wrap)
       position = self.parent.transform.position
       p.fillText(self.text, position.x + self.x, position.y + self.y, self.max_width)
+      self.height = p.textBoundingBox(self.text, 0, 0, self.max_width).height()

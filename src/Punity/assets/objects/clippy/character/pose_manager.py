@@ -2,7 +2,7 @@ import math
 import random
 import time
 from PySide6.QtCanvasPainter import QCanvasPath
-from PySide6.QtCore import QPointF
+from PySide6.QtCore import QPointF, QRectF
 from PySide6.QtGui import QColor, QVector2D
 
 from Punity.engine.component import Component
@@ -10,17 +10,18 @@ from Punity.engine.component import Component
 
 class PoseManager(Component):
   def __init__(self, **kwargs):
-    self.poses = {name.split("_pose")[0]: getattr(self, name) for name in dir(self) if name.endswith("pose")}
+    self.poses = {name.split("_pose_")[0]: getattr(self, name) for name in dir(self) if name.endswith("pose_")}
 
     self.debug_path = False
 
+    self.scale = 1.0
     self.eye_center_anchor = QPointF(0, 0)
     self.eye_distance = 0.0
     self.eye_size = 0.0
     self.pupil_size = 0.0
     self.max_eye_open_factor = 1.0
     self.eye_open_factor = 1.0
-    self.main_color = "white"
+    self.main_color = QColor("white")
     self.rotation = 0.0
 
     self.is_hand_idle = True
@@ -78,13 +79,19 @@ class PoseManager(Component):
         self.active_pose = None
 
       # TODO: Remove later
-      self.DEBUG_cycle_pose_timer += self.delta_time
-      if self.DEBUG_cycle_pose_timer >= self.DEBUG_cycle_pose_time:
-        self.DEBUG_cycle_pose_timer = 0.0
-        self.previous_pose_name = self.current_pose_name
-        next_index = (list(self.poses.keys()).index(self.current_pose_name) + 1) % len(self.poses)
-        self.current_pose_name = list(self.poses.keys())[next_index]
-        self.pose_transition_timer = 0.0
+      # self.DEBUG_cycle_pose_timer += self.delta_time
+      # if self.DEBUG_cycle_pose_timer >= self.DEBUG_cycle_pose_time:
+      #   self.DEBUG_cycle_pose_timer = 0.0
+      #   self.previous_pose_name = self.current_pose_name
+      #   next_index = (list(self.poses.keys()).index(self.current_pose_name) + 1) % len(self.poses)
+      #   self.current_pose_name = list(self.poses.keys())[next_index]
+      #   self.pose_transition_timer = 0.0
+
+  def set_pose(self, pose_name):
+    if pose_name in self.poses and pose_name != self.current_pose_name:
+      self.previous_pose_name = self.current_pose_name
+      self.current_pose_name = pose_name
+      self.pose_transition_timer = 0.0
 
   def get_active_pose_path(self):
     if self.active_pose:
@@ -97,6 +104,10 @@ class PoseManager(Component):
     debug_data = None
     last_point = None
     last_direction_angle = 0
+    min_x = float('inf')
+    max_x = float('-inf')
+    min_y = float('inf')
+    max_y = float('-inf')
 
     rigidity_factor = 0.2
     for i, point_data in enumerate(points):
@@ -116,23 +127,24 @@ class PoseManager(Component):
       if abs(bend_angle) > 2 and math.copysign(1, bend_angle) != math.copysign(1, bend_angle):
         bend_angle += math.pi*2 * math.copysign(1, bend_angle)
 
+      length = point_data["length"] * self.scale
       if i == 0:
         point_direction_angle = bend_angle
         center = QPointF(self.transform.width // 2, self.transform.height // 2)
         direction = QPointF(math.cos(point_direction_angle), -math.sin(point_direction_angle))
-        point = center + direction * point_data["length"]
+        point = center + direction * length
         path.moveTo(point)
         direction_angle = 0
       elif i == 1:
         direction_angle = bend_angle
         direction = QPointF(math.cos(direction_angle), -math.sin(direction_angle))
-        point = last_point + direction * point_data["length"]
+        point = last_point + direction * length
         path.lineTo(point)
       else:
         direction_angle = bend_angle 
         point_direction_angle = last_direction_angle + direction_angle
         point_direction = QPointF(math.cos(point_direction_angle), -math.sin(point_direction_angle))
-        point = last_point + point_direction * point_data["length"]
+        point = last_point + point_direction * length
 
         last_direction = QPointF(math.cos(last_direction_angle), -math.sin(last_direction_angle))
         direction_angle = (last_direction_angle + bend_angle * 2)
@@ -140,7 +152,7 @@ class PoseManager(Component):
 
         bend_factor = abs(bend_angle * 2) / (math.pi * 2)
         max_control_point_factor = 2.2091388
-        control_point_length_scalar = point_data["length"] / 2
+        control_point_length_scalar = length / 2
         control_point_length = max_control_point_factor * bend_factor * control_point_length_scalar
 
         control_point1 = control_point_length * last_direction + last_point
@@ -157,7 +169,17 @@ class PoseManager(Component):
           debug_data.append(debug_path)
       last_direction_angle = direction_angle
       last_point = point
-    return path, debug_data
+      if point.x() < min_x:
+        min_x = point.x()
+      if point.x() > max_x:
+        max_x = point.x()
+      if point.y() < min_y:
+        min_y = point.y()
+      if point.y() > max_y:
+        max_y = point.y()
+    return path,\
+            QRectF(min_x - 20, min_y - 20, max_x - min_x + 40, max_y - min_y + 40),\
+            debug_data
 
   def lerp_poses(self, pose1, pose2, t):
     lerped_pose = {"points": []}
@@ -168,7 +190,8 @@ class PoseManager(Component):
     lerped_pose["main_color"] = QColor(
       int((1 - t) * pose1["main_color"].red() + t * pose2["main_color"].red()),
       int((1 - t) * pose1["main_color"].green() + t * pose2["main_color"].green()),
-      int((1 - t) * pose1["main_color"].blue() + t * pose2["main_color"].blue())
+      int((1 - t) * pose1["main_color"].blue() + t * pose2["main_color"].blue()),
+      int((1 - t) * pose1["main_color"].alpha() + t * pose2["main_color"].alpha())
     )
     for p1, p2 in zip(pose1["points"], pose2["points"]):
       lerped_point = {
@@ -178,9 +201,10 @@ class PoseManager(Component):
       lerped_pose["points"].append(lerped_point)
     return lerped_pose
 
-  def default_pose(self):
+  def default_pose_(self):
     return {
-      "eye_center_anchor": QPointF(self.transform.width // 2, 50),
+      "scale": 0.8,
+      "eye_center_anchor": QPointF(0, -50),
       "eye_distance": 60,
       "eye_size": 20,
       "pupil_size": 10,
@@ -227,9 +251,62 @@ class PoseManager(Component):
       ]
     }
 
-  def loading_pose(self):
+  def sleep_pose_(self):
+    color = QColor("#845ec2")
+    color.setAlpha(20)
     return {
-      "eye_center_anchor": QPointF(self.transform.width // 2 - 10, self.transform.height // 2),
+      "scale": 0.5,
+      "eye_center_anchor": QPointF(0, -50),
+      "eye_distance": 60,
+      "eye_size": 20,
+      "pupil_size": 10,
+      "max_eye_open_factor": 0.05,
+      "main_color": color,
+      "rotation": 0.0,
+      "points": [
+        {
+          "length": 15,
+          "bend_angle": math.pi
+        },
+        {
+          "length": 40,
+          "bend_angle": 3 * math.pi / 2
+        },
+        {
+          "length": 40,
+          "bend_angle": math.pi / 2
+        },
+        {
+          "length": 135,
+          "bend_angle": 0
+        },
+        {
+          "length": 50,
+          "bend_angle": math.pi / 2
+        },
+        {
+          "length": 155,
+          "bend_angle": 0
+        },
+        {
+          "length": 60,
+          "bend_angle": math.pi / 2
+        },
+        {
+          "length": 55,
+          "bend_angle": 0
+        },
+        {
+          "length": 10,
+          "bend_angle": -math.pi / 2
+        }
+      ]
+    }
+
+  def loading_pose_(self):
+    return {
+      "scale": 0.6,
+      "eye_center_anchor": QPointF(-10, 0),
       "eye_distance": 0,
       "eye_size": 50,
       "pupil_size": 30,
@@ -276,9 +353,10 @@ class PoseManager(Component):
       ]
     }
 
-  def search_pose(self):
+  def search_pose_(self):
     return {
-      "eye_center_anchor": QPointF(self.transform.width // 2 - 10, self.transform.height // 2),
+      "scale": 0.6,
+      "eye_center_anchor": QPointF(-10, 0),
       "eye_distance": 0,
       "eye_size": 50,
       "pupil_size": 30,
@@ -325,15 +403,16 @@ class PoseManager(Component):
       ]
     }
 
-  def alert_pose(self):
+  def alert_pose_(self):
     return {
-      "eye_center_anchor": QPointF(self.transform.width // 2 - 15, self.transform.height // 2 - 20),
+      "scale": 1.0,
+      "eye_center_anchor": QPointF(-15, -20),
       "eye_distance": 40,
       "eye_size": 15,
       "pupil_size": 12,
       "max_eye_open_factor": 1.0,
       "main_color": QColor("#ff6f91"),
-      "rotation": math.cos(time.time() * 20) / 8,
+      "rotation": math.cos(time.time() * 30) / 12,
       "points": [
         {
           "length": 60,

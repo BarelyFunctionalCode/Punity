@@ -120,8 +120,9 @@ class Object(Component, QObject):
         for child in self.children:
           child._update(parent_delta_movement + delta_movement)
 
-      self.post_update(did_geomentry_update=(parent_delta_movement + delta_movement).magnitude > 0)
-
+      prev_size_changed = self.transform._size_changed_this_frame
+      self.transform._size_changed_this_frame = False
+      self.post_update(did_geomentry_update=(parent_delta_movement + delta_movement).magnitude > 0 or prev_size_changed)
     self.last_update_time = time.time()
     if self._is_first_frame: self._is_first_frame = False
 
@@ -134,12 +135,15 @@ class Object(Component, QObject):
 
   def post_update(self, did_geomentry_update):
       super().post_update(did_geomentry_update)
+      if did_geomentry_update:
+        self.update_visuals()
 
   def update_visuals(self):
     if self.qt_obj is not None:
       self.qt_obj.update()
 
   def paint(self, p: QCanvasPainter):
+    p.resetTransform()
     for graphic in self.graphics:
       graphic.paint(p)
 

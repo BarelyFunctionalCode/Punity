@@ -31,6 +31,7 @@ class Transform:
     self._did_move_this_frame = True
     self._width = width
     self._height = height
+    self._size_changed_this_frame = True
 
   @property
   def position(self) -> Vector2:
@@ -117,6 +118,7 @@ class Transform:
     if not isinstance(new_width, int):
       raise Exception('Width must be an integer')
     self._width = new_width
+    self._size_changed_this_frame = True
     self.object.update_visuals()
   
   @property
@@ -134,6 +136,7 @@ class Transform:
     if not isinstance(new_height, int):
       raise Exception('Height must be an integer')
     self._height = new_height
+    self._size_changed_this_frame = True
     self.object.update_visuals()
   
   @property
@@ -152,6 +155,7 @@ class Transform:
       new_size = Vector2(new_size)
     self._width = int(new_size.x)
     self._height = int(new_size.y)
+    self._size_changed_this_frame = True
     self.object.update_visuals()
 
   @property

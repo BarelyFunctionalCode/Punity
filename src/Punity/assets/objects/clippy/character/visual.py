@@ -12,14 +12,14 @@ class Visual(Graphic):
     pos = parent.transform.position
     self.t = QTransform()
     self.t.translate(pos.x, pos.y)
+    self.bb_rect = None
 
-    self._eye_center_anchor = QPointF(0, 0)
-    self._eye_center_offset = QPointF(0, 0)
     self.left_eye_center = None
     self.right_eye_center = None
 
     # Configurable properties
-    self.main_color = "red"
+    self.scale = 1.0
+    self.main_color = QColor("white")
     self.body_thickness = 5
     self.velocity_skew_limit = math.pi / 2
     self.velocity_eye_drift_limit = 200
@@ -35,32 +35,7 @@ class Visual(Graphic):
 
     super().__init__(parent, name)
 
-  @property
-  def eye_center_anchor(self):
-    return self._eye_center_anchor
-  @eye_center_anchor.setter
-  def eye_center_anchor(self, value):
-    self._eye_center_anchor = value
-    self.left_eye_center = QPointF(self.eye_center_anchor.x() - self.eye_distance / 2 + self.eye_center_offset.x(),
-                                       self.eye_center_anchor.y() + self.eye_center_offset.y())
-    self.right_eye_center = QPointF(self.eye_center_anchor.x() + self.eye_distance / 2 + self.eye_center_offset.x(),
-                                    self.eye_center_anchor.y() + self.eye_center_offset.y())
-
-  @property
-  def eye_center_offset(self):
-    return self._eye_center_offset
-  @eye_center_offset.setter
-  def eye_center_offset(self, value):
-    self._eye_center_offset = value
-    self.left_eye_center = QPointF(self.eye_center_anchor.x() - self.eye_distance / 2 + self.eye_center_offset.x(),
-                                   self.eye_center_anchor.y() + self.eye_center_offset.y())
-    self.right_eye_center = QPointF(self.eye_center_anchor.x() + self.eye_distance / 2 + self.eye_center_offset.x(),
-                                    self.eye_center_anchor.y() + self.eye_center_offset.y())
-
   def paint(self, p):
-    width = self.parent.transform.width
-    height = self.parent.transform.height
-    center = QPointF(width / 2, height / 2)
     p.setTransform(self.t)
     p.setStrokeStyle(self.main_color)
     p.setLineCap(QCanvasPainter.LineCap.Round)
@@ -68,11 +43,12 @@ class Visual(Graphic):
 
     # Paint current pose
     if self.active_pose_path:
-      path, debug_data = self.active_pose_path
+      path, bb_rect, debug_data = self.active_pose_path
+      self.bb_rect = bb_rect
       p.beginPath()
       p.addPath(path)
   
-      p.setLineWidth(self.body_thickness)
+      p.setLineWidth(self.body_thickness * self.scale)
       p.stroke()
       p.closePath()
       if debug_data:
@@ -85,29 +61,38 @@ class Visual(Graphic):
           p.closePath()
 
     # Paint eyes
-    self.paint_eye(p, self.left_eye_center)
-    self.paint_eye(p, self.right_eye_center)
+    eye_distance = self.eye_distance * self.scale
+    eye_center_anchor = self.eye_center_anchor * self.scale
+    eye_center_offset = self.eye_center_offset * self.scale
+    center = QPointF(self.parent.transform.width // 2, self.parent.transform.height // 2)
+    left_eye_center = QPointF(center.x() + eye_center_anchor.x() - eye_distance / 2 + eye_center_offset.x(), center.y() + eye_center_anchor.y() + eye_center_offset.y())
+    right_eye_center = QPointF(center.x() + eye_center_anchor.x() + eye_distance / 2 + eye_center_offset.x(), center.y() + eye_center_anchor.y() + eye_center_offset.y())
+    
+    self.paint_eye(p, left_eye_center)
+    self.paint_eye(p, right_eye_center)
 
   def paint_eye(self, p, eye_center):
+    alpha = self.main_color.alpha()
+    eye_size = self.eye_size * self.scale
     if self.eye_open_factor < 0.01:
       return
     p.beginPath()
     # White of the eye
-    p.ellipse(eye_center, self.eye_size, self.eye_size * self.eye_open_factor)
-    p.setFillStyle("white")
+    p.ellipse(eye_center, eye_size, eye_size * self.eye_open_factor)
+    p.setFillStyle(QColor(255, 255, 255, alpha))
     p.fill()
     p.closePath()
     p.beginPath()
     # Clip pupil to the eye shape
     p.setClipRect(
-      eye_center.x() - self.eye_size,
-      eye_center.y() - self.eye_size * self.eye_open_factor,
-      self.eye_size * 2,
-      self.eye_size * 2 * self.eye_open_factor
+      eye_center.x() - eye_size,
+      eye_center.y() - eye_size * self.eye_open_factor,
+      eye_size * 2,
+      eye_size * 2 * self.eye_open_factor
     )
     # Pupil
-    p.circle(eye_center, self.pupil_size)
-    p.setFillStyle("black")
+    p.circle(eye_center, self.pupil_size * self.scale)
+    p.setFillStyle(QColor(0, 0, 0, alpha))
     p.fill()
     p.resetClipping()
     p.closePath()
@@ -123,7 +108,7 @@ class Visual(Graphic):
     #   self.t.setMatrix(1, y_skew, self.t.m13(), x_skew, 1, self.t.m23(), self.t.m31(), self.t.m32(), self.t.m33())
 
     # Adjust eye drift based on velocity
-    x_drift = round(-max(min(velocity.x / max_speed, 1), -1) * self.velocity_eye_drift_limit, 2)
-    y_drift = round(-max(min(velocity.y / max_speed, 1), -1) * self.velocity_eye_drift_limit, 2)
+    x_drift = round(-max(min(velocity.x / max_speed, 1), -1) * self.velocity_eye_drift_limit * self.scale, 2)
+    y_drift = round(-max(min(velocity.y / max_speed, 1), -1) * self.velocity_eye_drift_limit * self.scale, 2)
     if abs(x_drift) > 0.01 or abs(y_drift) > 0.01:
       self.eye_center_offset = QPointF(x_drift, y_drift)

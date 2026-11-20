@@ -7,9 +7,10 @@ class Movement(Component):
   def __init__(self, **kwargs):
     self.proxity_limit = 600
     self.normal_move_speed = 60
-    self.asleep_move_speed = 10
+    self.asleep_move_speed = 5
 
     self.move_mode = ''
+    self.desired_move_position = None
     self.default_move_mode = 'idle'
     self.default_drag = self.drag if hasattr(self, 'drag') else 0.05
     self.default_gravity = self.use_gravity if hasattr(self, 'use_gravity') else True
@@ -33,6 +34,16 @@ class Movement(Component):
     # Depending on the movement mode, get the new desired display position
     if self.move_mode != 'hold': # Always avoid the cursor unless explicitly told not to
       self.cursor_avoidance()
+    else:
+      if self.desired_move_position:
+        direction = self.desired_move_position - self.transform.position
+        distance = direction.magnitude
+        if distance > 1:
+          force = direction.normalized * self.normal_move_speed * (self.delta_time / 1000)
+          self.apply_force(force)
+        else:
+          self.desired_move_position = None
+
 
   ######################################################
   ################## Movement Actions ##################
@@ -56,6 +67,10 @@ class Movement(Component):
   def reset(self):
     self.use_gravity = self.default_gravity
     self.drag = self.default_drag
+
+  def move_to(self, position):
+    self.set_move_mode("hold")
+    self.desired_move_position = position
 
   # Disable gravity and drag and then apply a small force in a random direction
   def sleep_drift(self):
