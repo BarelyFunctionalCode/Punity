@@ -26,8 +26,8 @@ class Transform:
     self._position = Vector2([x, y])
     self._local_position = Vector2.zero
     self._last_position = Vector2(self.position)
-    self._desired_position = Vector2(self.position)
-    self._desired_local_position = None
+    self._desired_position_delta = Vector2.zero
+    self._desired_local_position_delta = Vector2.zero
     self._did_move_this_frame = True
     self._width = width
     self._height = height
@@ -57,16 +57,16 @@ class Transform:
   def position(self, new_position: Vector2 | tuple | list):
     if not isinstance(new_position, Vector2):
       new_position = Vector2(new_position)
-    self._desired_position = new_position
-    if Vector2.distance(self._desired_position, self._position) > 0:
+    self._desired_position_delta += new_position - self._position
+    if self._desired_position_delta.magnitude > 0:
       self._did_move_this_frame = True
 
   @local_position.setter
   def local_position(self, new_local_position: Vector2 | tuple | list):
     if not isinstance(new_local_position, Vector2):
       new_local_position = Vector2(new_local_position)
-    self._desired_local_position = new_local_position
-    if Vector2.distance(self._desired_local_position, self._local_position) > 0:
+    self._desired_local_position_delta += new_local_position - self._local_position
+    if self._desired_local_position_delta.magnitude > 0:
       self._did_move_this_frame = True
 
   def _resolve_position_update(self):
@@ -76,16 +76,16 @@ class Transform:
         parent_position = self.object.parent.transform.position
       self._last_position = Vector2(self.position)
 
-      if self._desired_local_position is not None:
-        self._position = self._desired_local_position + parent_position
+      if self._desired_local_position_delta.magnitude > 0:
+        self._position = self._local_position +self._desired_local_position_delta + parent_position
 
-      if self._desired_position is not None:
-        self._position = Vector2(self._desired_position)
+      if self._desired_position_delta.magnitude > 0:
+        self._position += self._desired_position_delta
 
       self._local_position = self._position - parent_position
 
-      self._desired_local_position = None
-      self._desired_position = None
+      self._desired_local_position_delta = Vector2.zero
+      self._desired_position_delta = Vector2.zero
       self._did_move_this_frame = False
       self.object.update_visuals()
 

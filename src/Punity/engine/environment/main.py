@@ -85,8 +85,9 @@ class Environment:
     self._timer.start(100)
 
   def stop(self):
-    self.hardware_handler.stop()
-    self.hardware_handler = None
+    if self.hardware_handler:
+      self.hardware_handler.stop()
+      self.hardware_handler = None
   
   def get_object(self, name):
     for obj in self.objects:

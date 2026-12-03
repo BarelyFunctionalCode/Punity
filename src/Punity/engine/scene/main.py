@@ -47,8 +47,8 @@ class Scene(Object):
       obj._update()
 
 
-  def stop_handler(self,signum, frame):
-    Environment.stop()
+  def stop_handler(self, signum, frame):
+    self.stop()
     sys.exit(0)
   
 
@@ -56,5 +56,9 @@ class Scene(Object):
   def begin(self):
     # signal.signal(signal.SIGINT, signal.SIG_DFL)
     # sys.exit(self.app.exec())
-    signal.signal(signal.SIGINT, self.stop_handler)
+    if signal.getsignal(signal.SIGINT) == signal.SIG_DFL:
+      signal.signal(signal.SIGINT, self.stop_handler)
     self.app.exec()
+
+  def stop(self):
+    Environment.stop()

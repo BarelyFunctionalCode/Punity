@@ -10,5 +10,6 @@ pyscreenshot
 pywinctl
 py2app
 opencv-python
+pygobject
 pyside6
 pynput
