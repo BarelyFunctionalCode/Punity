@@ -16,7 +16,7 @@ class Button(Object):
     super().__init__(parent, 'Button', width, height, x, y)
     self.mouse_capture_events = [MouseCaptureEvents.LEFT_CLICK]
 
-    self.inactive_time = 1000
+    self.inactive_time = 100
     self.inactive_timer = 0
 
   def start(self):
@@ -58,18 +58,7 @@ class Button(Object):
       self.inactive_timer = 0
 
   def mouse_event(self, event_type, event):
-    if self.inactive_timer < self.inactive_time:
-      return
-
     if event_type != "release" or event.button() != Qt.LeftButton: # Abstract this check away into object class
       return
-    window_position = self.transform.position
-    button_rect = QRect(
-      window_position.x,
-      window_position.y,
-      self.transform.width,
-      self.transform.height
-    )
-    if button_rect.contains(event.position().toPoint()):
-      if self.action != None:
-        self.action(event)
+    if self.action != None:
+      self.action(event)

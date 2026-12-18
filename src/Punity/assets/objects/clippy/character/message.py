@@ -36,7 +36,7 @@ class Message(Object):
       self,
       self.content,
       x=self.tail_size + self.padding,
-      y=self.padding - self.transform.height,
+      y=self.padding - self.tail_size - 20,
       font_size=self.font_size,
       fill=self.text_color,
       text_align=Text.text_alignments["left"],
@@ -49,7 +49,6 @@ class Message(Object):
     position = self.transform.position
     width = self.transform.width
 
-    self.text.y = self.padding - self.transform.height
     self.text.x = self.tail_size + self.padding if self.going_right else -width + self.padding
     self.box.shape_data = self.create_box_shape()
 
@@ -79,17 +78,19 @@ class Message(Object):
       return [
         0, 0,
         self.tail_size, -self.tail_size,
-        self.tail_size, -self.transform.height,
-        width, -self.transform.height,
-        width, 0,
+        self.tail_size, -self.tail_size - 20,
+        width, -self.tail_size - 20,
+        width, self.transform.height - self.tail_size - 20,
+        self.tail_size, self.transform.height - self.tail_size - 20,
         self.tail_size, 0,
       ]
     else:
       return [
         0, 0,
         -self.tail_size, 0,
-        -width, 0,
-        -width, -self.transform.height,
-        -self.tail_size, -self.transform.height,
+        -self.tail_size, self.transform.height - self.tail_size - 20,
+        -width, self.transform.height - self.tail_size - 20,
+        -width, -self.tail_size - 20,
+        -self.tail_size, -self.tail_size - 20,
         -self.tail_size, -self.tail_size,
       ]

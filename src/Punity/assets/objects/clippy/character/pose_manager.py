@@ -452,3 +452,53 @@ class PoseManager(Component):
         }
       ]
     }
+
+  def notification_pose_(self):
+    return {
+      "scale": 0.8,
+      "eye_center_anchor": QPointF(0, -35),
+      "eye_distance": 60,
+      "eye_size": 25,
+      "pupil_size": 15,
+      "max_eye_open_factor": 0.8,
+      "main_color": QColor("#5ec2b3"),
+      "rotation": 0.0,
+      "points": [ # 590 total
+        {
+          "length": 250,
+          "bend_angle": -math.pi / 16
+        },
+        {
+          "length": 50,
+          "bend_angle": 3 * math.pi / 4
+        },
+        {
+          "length": 50,
+          "bend_angle": math.pi / 8
+        },
+        {
+          "length": 200,
+          "bend_angle": 0
+        },
+        {
+          "length": 50,
+          "bend_angle": math.pi / 4
+        },
+        {
+          "length": 200,
+          "bend_angle": 0
+        },
+        {
+          "length": 40,
+          "bend_angle": 3 * math.pi / 4
+        },
+        {
+          "length": 50,
+          "bend_angle": 0
+        },
+        {
+          "length": 0,
+          "bend_angle": 0
+        }
+      ]
+    }

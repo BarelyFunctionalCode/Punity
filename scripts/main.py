@@ -39,8 +39,8 @@ if __name__ == "__main__":
 
   # Create the frame object and link it with the brain
   clippy = Clippy(scene)
-  clippy.add_submit_listener(brain.on_submit)
-  brain.add_response_listener(clippy.on_response)
+  clippy.add_request_submit_listener(brain.on_submit)
+  brain.add_response_listener(clippy.on_request_response)
 
   # Start the brain's loop in a separate thread
   threading.Thread(target=brain.loop, daemon=True).start()

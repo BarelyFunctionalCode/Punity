@@ -5,9 +5,12 @@ from Punity.assets.components.rigidbody import Rigidbody
 from Punity.engine.graphics import Rectangle
 from Punity.engine.math.vector2 import Vector2
 
+
 from .movement import Movement
 from .pose_manager import PoseManager
 from .visual import Visual
+from .message import Message
+from .notification import NotificationManager
 
 
 class Character(Object, Rigidbody, Movement, PoseManager):
@@ -19,6 +22,8 @@ class Character(Object, Rigidbody, Movement, PoseManager):
     self.state = None
 
     self.visual = None
+    self.message = None
+    self.notification_manager = None
 
     kwargs = {
       'use_gravity': False,
@@ -43,6 +48,7 @@ class Character(Object, Rigidbody, Movement, PoseManager):
       )
 
     self.visual = Visual(self, "visual")
+    self.notification_manager = NotificationManager(self, self.parent.menu)
 
   def update(self):
     super().update()
@@ -88,7 +94,26 @@ class Character(Object, Rigidbody, Movement, PoseManager):
     
     if state_name == "sleep":
       self.set_move_mode("sleep")
-    if state_name == "alert":
+    elif state_name == "alert":
       self.move_to(Vector2([200, 200]))
+    elif state_name == "notification":
+      self.move_to(Vector2([200, 200]))
+    else:
+      self.set_move_mode("idle")
     self.state = state_name
     self.set_pose(state_name)
+
+  def show_message(self, message):
+    desired_position = Vector2([self.transform.width // 2, -100])
+    self.message = Message(self, message, desired_position.x, desired_position.y)
+
+  def clear_message(self):
+    if self.message:
+      self.message.destroy()
+      self.message = None
+
+  def add_notification(self, notification):
+    self.notification_manager.add_notification(notification)
+
+  def remove_notification(self, id):
+    self.notification_manager.remove_notification(id)

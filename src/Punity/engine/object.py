@@ -10,7 +10,7 @@ from .math import Vector2
 from .graphics import QTWindow
 
 
-class Object(Component, QObject):
+class Object(Component):
   def __init__(self, parent=None, name="root", width=0, height=0, x=0, y=0, is_static=True, **kwargs):
     # Setting the parent and children
     self._is_first_frame = True
@@ -44,6 +44,8 @@ class Object(Component, QObject):
     self.fade_step = 0.05
     self.fade_step_delay = 100
     self._fade_step_timer = 0
+
+    self.is_visible = True
 
     # Init other sibling class instances
     super().__init__(parent=parent if parent is not None else self.qt_obj, objectName=self.name, **kwargs)
@@ -143,6 +145,9 @@ class Object(Component, QObject):
       self.qt_obj.update()
 
   def paint(self, p: QCanvasPainter):
+    if not self.is_visible:
+      return
+    
     p.resetTransform()
     for graphic in self.graphics:
       graphic.paint(p)
@@ -157,16 +162,19 @@ class Object(Component, QObject):
     self.update_visuals()
 
   def _mouse_event(self, event_type, event):
+    if not self.is_visible:
+      return False
+
     # Iterate children in reverse order to handle top-most first
     for target in reversed(self.children):
       done = target._mouse_event(event_type, event)
       if done:
         return True
-    else:
-      # Starting at the top-most leaf objects, try to process mouse event
-      if hasattr(self, "mouse_event") and QRect(*self.transform.rect).contains(event.position().toPoint()):
-        self.mouse_event(event_type, event)
-        return True
+      
+    # Starting at the top-most leaf objects, try to process mouse event
+    if hasattr(self, "mouse_event") and QRect(*self.transform.rect).contains(event.position().toPoint()):
+      self.mouse_event(event_type, event)
+      return True
     return False
 
   # Fade in/out the object

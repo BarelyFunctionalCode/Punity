@@ -143,7 +143,7 @@ class Environment:
       position = QPointF(event_data['position'][0], event_data['position'][1])
       found_clickable = False
       for obj in self.objects:
-        if obj.mouse_capture_events != None and QRect(*obj.transform.rect).contains(position.toPoint()):
+        if obj.is_visible and obj.mouse_capture_events != None and QRect(*obj.transform.rect).contains(position.toPoint()):
           self.hardware_handler.grab_mouse(obj.mouse_capture_events)
           found_clickable = True
           break

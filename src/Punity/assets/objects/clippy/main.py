@@ -5,10 +5,9 @@ from Punity.engine import Object
 from Punity.engine.environment import Environment
 from Punity.engine.math.vector2 import Vector2
 
-from .character.message import Message
-
 from .menu import Menu
 from .character import Character
+
 
 """
 #845ec2
@@ -21,13 +20,15 @@ from .character import Character
 
 class Clippy(Object):
   def __init__(self, parent):
+    self.on_request_submit_callback = None
+    self.on_notification_action_callback = None
+
     self.character = None
     self.menu = None
-    self.message = None
 
     self.last_activation_time = 0.0
 
-    self.states = ["inactive", "sleep", "alert", "default"]
+    self.states = ["inactive", "sleep", "alert", "default", "notification"]
     self.current_state = "default"
     self.previous_state = "default"
 
@@ -41,8 +42,8 @@ class Clippy(Object):
 
   def start(self):
     super().start()
-    self.character = Character(self)
     self.menu = Menu(self)
+    self.character = Character(self)
 
   def update(self):
     super().update()
@@ -53,6 +54,9 @@ class Clippy(Object):
         self.change_state("inactive")
       if self.inactive_timer > self.inactive_time_sleep_threshold:
         self.change_state("sleep")
+
+    if self.active_lock and not self.character.notification_manager.is_visible and self.character.message == None:
+      self.change_state("default")
 
   def change_state(self, new_state):
     if new_state not in self.states or new_state == self.current_state:
@@ -65,6 +69,8 @@ class Clippy(Object):
     self.current_state = new_state
     self.character.set_state(self.current_state)
 
+    self.active_lock = self.current_state in ["alert", "notification"]
+
   def activate_toggle(self, do_toggle):
     if not do_toggle:
       return
@@ -73,21 +79,24 @@ class Clippy(Object):
     self.last_activation_time = time.time()
     self.change_state("inactive" if self.current_state == "default" else "default")
 
-  def add_submit_listener(self, listener):
-    self.menu.add_submit_listener(listener)
-
-  def remove_submit_listener(self, listener):
-    self.menu.remove_submit_listener(listener)
-
-  def on_response(self, response):
-    self.active_lock = True
+  def on_request_response(self, response):
+    self.character.show_message(response)
     self.change_state("alert")
-    desired_position = Vector2([self.character.transform.width // 2, -self.character.transform.height // 4])
-    self.message = Message(self.character, response, desired_position.x, desired_position.y)
+  
+  def on_notification(self, id, notification):
+    # Notification has been removed, remove from tracking and visuals
+    if notification is None:
+      self.character.remove_notification(id)
+      return
 
-  def on_clear(self):
-    if self.message:
-      self.message.destroy()
-      self.message = None
-    self.active_lock = False
-    self.change_state("default")
+    # Notification is new or updated, add to tracking and visuals
+    self.character.add_notification(notification)
+    if notification.get("priority") > 2:
+      self.show_notifications()
+
+  def show_notifications(self):
+    self.change_state("notification")
+    self.character.notification_manager.show()
+
+  def hide_notifications(self):
+    self.character.notification_manager.hide()

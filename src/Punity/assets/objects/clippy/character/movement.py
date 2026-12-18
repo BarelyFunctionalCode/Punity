@@ -17,6 +17,7 @@ class Movement(Component):
     super().__init__(**kwargs)
 
   def set_move_mode(self, mode):
+    self.desired_move_position = None
     self.move_mode = mode
 
     move_modes = {
@@ -41,8 +42,6 @@ class Movement(Component):
         if distance > 1:
           force = direction.normalized * self.normal_move_speed * (self.delta_time / 1000)
           self.apply_force(force)
-        else:
-          self.desired_move_position = None
 
 
   ######################################################
@@ -67,9 +66,11 @@ class Movement(Component):
   def reset(self):
     self.use_gravity = self.default_gravity
     self.drag = self.default_drag
+    self.desired_move_position = None
 
   def move_to(self, position):
     self.set_move_mode("hold")
+    self.drag = 0.1
     self.desired_move_position = position
 
   # Disable gravity and drag and then apply a small force in a random direction
